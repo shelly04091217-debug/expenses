@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人智慧記帳 - 信用卡帳單連動版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        // 溫暖奶油色系：把 Tailwind 原本的色票整組換掉，畫面上所有元件會一起換色
+        const matcha = { 50: '#F1F5EC', 100: '#E1EAD7', 200: '#C6D6B6', 300: '#A9C194', 400: '#93AD82', 500: '#869F79', 600: '#7F9B73', 700: '#6B8660', 800: '#56704E', 900: '#43573D' };
+        const mist   = { 50: '#F0F5F8', 100: '#DFEAF0', 200: '#B9CEDD', 300: '#9DB9CD', 400: '#84A5BD', 500: '#6F93AD', 600: '#5E8099', 700: '#4E6C82', 800: '#3F576A', 900: '#324555' };
+        const rosy   = { 50: '#FBF1F0', 100: '#F4DEDC', 200: '#EBC7C3', 300: '#D9AAA5', 400: '#C98F89', 500: '#B87670', 600: '#A3625D', 700: '#8A514D', 800: '#6F423F', 900: '#573533' };
+        const butter = { 50: '#FDF8EA', 100: '#FAEFCF', 200: '#F4DDA4', 300: '#EDCB7E', 400: '#E2B65E', 500: '#D1A04A', 600: '#B5873C', 700: '#946D31', 800: '#765729', 900: '#5E4522' };
+        const mauve  = { 50: '#F6F1F3', 100: '#EDE2E6', 200: '#DCC8CF', 300: '#C8ACB6', 400: '#B3929D', 500: '#9E7A86', 600: '#8A6773', 700: '#73565F', 800: '#5D464E', 900: '#4A383E' };
+        const cocoa  = { 50: '#FAF6EC', 100: '#EFE8D8', 200: '#D8CBB8', 300: '#C4B39C', 400: '#A8927E', 500: '#8B7765', 600: '#75624F', 700: '#5C5146', 800: '#4D433A', 900: '#3E3630' };
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'Microsoft JhengHei', 'sans-serif'] },
+                    colors: {
+                        white: '#FFFCF6',
+                        slate: cocoa,
+                        sky: matcha, emerald: matcha, green: matcha, teal: matcha,
+                        indigo: mist, blue: mist, cyan: mist,
+                        rose: rosy, red: rosy,
+                        amber: butter, yellow: butter, orange: butter,
+                        purple: mauve, fuchsia: mauve
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', 'Microsoft JhengHei', sans-serif; background-color: #F5F1E6; color: #5C5146; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #EFE8D8; }
+        ::-webkit-scrollbar-thumb { background: #D8CBB8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8B7765; }
+        .modal { transition: opacity .2s; }
+        .modal.hidden-modal { opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col justify-between">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-tr from-sky-600 to-indigo-600 text-white p-2.5 rounded-xl shadow-md">
+                    <i class="fa-solid fa-wallet text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold bg-gradient-to-r from-sky-600 to-indigo-600 bg-clip-text text-transparent">智慧個人記帳</h1>
+                    <p class="text-[10px] text-slate-400 font-medium">信用卡帳單 × 帳戶扣繳 連動版</p>
+                </div>
+            </div>
+            <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 shadow-inner">
+                <button id="prevMonthBtn" class="p-1.5 hover:bg-white rounded-lg transition text-slate-600 hover:text-sky-600" title="上個月">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+                <input type="month" id="monthPicker" class="bg-transparent border-none text-xs font-bold text-slate-700 focus:outline-none px-2 cursor-pointer">
+                <button id="nextMonthBtn" class="p-1.5 hover:bg-white rounded-lg transition text-slate-600 hover:text-sky-600" title="下個月">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-grow space-y-6">
+
+        <!-- How it works -->
+        <details class="bg-sky-50 border border-sky-100 rounded-2xl px-5 py-3 text-xs text-sky-900">
+            <summary class="cursor-pointer font-semibold"><i class="fa-solid fa-lightbulb mr-1"></i>這個版本怎麼算？（點我展開）</summary>
+            <ul class="list-disc pl-5 mt-2 space-y-1 leading-relaxed">
+                <li><b>刷卡當下不扣帳戶</b>：刷卡金額先累積到該信用卡的「下期帳單」，算進<b>刷卡那個月</b>的消費與預算。</li>
+                <li><b>繳卡費才扣帳戶</b>：按「繳卡費」後才從扣繳帳戶扣錢。繳卡費不會再算一次支出，不會重複計算。</li>
+                <li><b>月底匯入的下月生活費</b>：入金時選「歸屬下個月」，它就會算進下個月的預算，而不是這個月。</li>
+                <li><b>帳戶卡片上的「扣完卡費後可用」</b> = 目前餘額 − 所有還沒繳的卡費。若是負的，會提示月底至少要再存入多少。</li>
+            </ul>
+        </details>
+
+        <!-- SECTION 1: Bank accounts -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-building-columns text-sky-600"></i>
+                    <h2 class="text-base font-bold text-slate-800">銀行帳戶</h2>
+                    <span class="text-xs text-slate-400 font-normal hidden sm:inline">（現金支出、繳卡費會從這裡扣）</span>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="transferBtn" class="text-xs font-semibold text-indigo-600 flex items-center space-x-1 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-100 hover:bg-indigo-100 transition">
+                        <i class="fa-solid fa-right-left"></i><span>帳戶轉帳</span>
+                    </button>
+                    <button id="addAccountBtn" class="text-xs font-semibold text-sky-600 flex items-center space-x-1 bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-100 hover:bg-sky-100 transition">
+                        <i class="fa-solid fa-plus"></i><span>新增帳戶</span>
+                    </button>
+                </div>
+            </div>
+            <div id="accountsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </section>
+
+        <!-- SECTION 1b: Credit cards -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-credit-card text-purple-600"></i>
+                    <h2 class="text-base font-bold text-slate-800">信用卡帳單</h2>
+                    <span class="text-xs text-slate-400 font-normal hidden sm:inline">（以上方選擇的月份為「繳款月」）</span>
+                </div>
+                <button id="addCardBtn" class="text-xs font-semibold text-purple-600 flex items-center space-x-1 bg-purple-50 px-2.5 py-1.5 rounded-lg border border-purple-100 hover:bg-purple-100 transition">
+                    <i class="fa-solid fa-plus"></i><span>新增信用卡</span>
+                </button>
+            </div>
+            <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- SECTION 2: Monthly summary -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 shadow-lg relative overflow-hidden">
+                <div class="absolute -right-4 -bottom-4 opacity-10 text-white"><i class="fa-solid fa-coins text-9xl"></i></div>
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-slate-300 text-xs font-medium">本月生活預算剩餘</span>
+                    <span id="budgetStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-semibold">狀態良好</span>
+                </div>
+                <div class="text-3xl font-extrabold tracking-tight mb-2" id="remainingAmount">NT$ 0</div>
+                <div class="w-full bg-slate-700/60 rounded-full h-2 overflow-hidden">
+                    <div id="budgetProgressBar" class="bg-emerald-400 h-2 rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 flex justify-between">
+                    <span>已花掉預算: <span id="spentPercentage">0%</span></span>
+                    <span id="remainingTip">充裕</span>
+                </p>
+            </div>
+
+            <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-slate-500 text-xs font-medium">歸屬本月的收入 / 生活費</span>
+                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-arrow-down text-sm"></i></div>
+                </div>
+                <div class="text-2xl font-bold text-slate-800" id="totalIncome">NT$ 0</div>
+                <p class="text-[11px] text-slate-400 mt-2" id="incomeHint">含上個月底先匯入、標記為本月的生活費</p>
+            </div>
+
+            <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-slate-500 text-xs font-medium">本月總消費（依刷卡/消費日）</span>
+                    <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-arrow-up text-sm"></i></div>
+                </div>
+                <div class="text-2xl font-bold text-slate-800" id="totalExpense">NT$ 0</div>
+                <div class="grid grid-cols-3 gap-1 mt-2 text-[10px] text-center">
+                    <div class="bg-amber-50 text-amber-700 rounded p-1">現金<br><b id="cashSubtotal">0</b></div>
+                    <div class="bg-sky-50 text-sky-700 rounded p-1">刷卡<br><b id="cardSubtotal">0</b></div>
+                    <div class="bg-purple-50 text-purple-700 rounded p-1">固定刷卡<br><b id="fixedCardSubtotal">0</b></div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm">
+                <span class="text-slate-500 text-xs font-medium block mb-2">卡費現金流</span>
+                <div class="space-y-1.5 text-xs">
+                    <div class="flex justify-between items-center p-1.5 bg-slate-50 rounded-lg">
+                        <span class="text-slate-600">本月要繳（上月刷的）</span>
+                        <span class="font-semibold text-slate-700" id="billThisMonth">NT$ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center p-1.5 bg-slate-50 rounded-lg">
+                        <span class="text-slate-600">　└ 尚未繳</span>
+                        <span class="font-semibold" id="billThisMonthUnpaid">NT$ 0</span>
+                    </div>
+                    <div class="flex justify-between items-center p-1.5 bg-purple-50 rounded-lg">
+                        <span class="text-purple-700">下月要繳（本月刷的）</span>
+                        <span class="font-semibold text-purple-700" id="billNextMonth">NT$ 0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                    <h2 class="text-base font-bold text-slate-800 mb-4 flex items-center">
+                        <i class="fa-solid fa-circle-plus text-sky-600 mr-2"></i>新增帳務記錄
+                    </h2>
+                    <form id="transactionForm" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                            <button type="button" id="typeExpenseBtn" class="py-2 rounded-lg font-semibold text-xs transition-all"><i class="fa-solid fa-minus-circle mr-1"></i>支出</button>
+                            <button type="button" id="typeIncomeBtn" class="py-2 rounded-lg font-semibold text-xs transition-all"><i class="fa-solid fa-plus-circle mr-1"></i>收入 / 存入</button>
+                        </div>
+                        <input type="hidden" id="entryType" value="expense">
+
+                        <div id="expenseTypeContainer" class="space-y-1">
+                            <label class="block text-xs font-semibold text-slate-500 tracking-wider">支付方式</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="expenseSubtype" value="cash" class="peer hidden" checked>
+                                    <div class="text-center p-2 text-xs font-medium border border-slate-200 rounded-lg peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition">
+                                        <i class="fa-solid fa-money-bill-wave block mb-1 text-xs"></i>現金/金融卡
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="expenseSubtype" value="credit" class="peer hidden">
+                                    <div class="text-center p-2 text-xs font-medium border border-slate-200 rounded-lg peer-checked:border-sky-500 peer-checked:bg-sky-50 peer-checked:text-sky-700 transition">
+                                        <i class="fa-solid fa-credit-card block mb-1 text-xs"></i>刷卡
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="expenseSubtype" value="fixed_credit" class="peer hidden">
+                                    <div class="text-center p-2 text-xs font-medium border border-slate-200 rounded-lg peer-checked:border-purple-500 peer-checked:bg-purple-50 peer-checked:text-purple-700 transition">
+                                        <i class="fa-solid fa-arrows-rotate block mb-1 text-xs"></i>固定刷卡
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label id="accountLabel" class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">扣款帳戶</label>
+                            <select id="accountSelect" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition text-xs font-medium text-slate-700"></select>
+                            <p id="cardHint" class="text-[11px] text-purple-600 mt-1 hidden"></p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">金額 (NT$)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-medium text-xs">NT$</span>
+                                <input type="number" id="amountInput" min="1" step="any" placeholder="0" required class="w-full pl-12 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition font-bold text-slate-800 text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">日期</label>
+                                <input type="date" id="dateInput" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">類別</label>
+                                <select id="categorySelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition text-xs"></select>
+                            </div>
+                        </div>
+
+                        <div id="budgetMonthContainer" class="hidden">
+                            <label class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">這筆錢算哪個月的預算？</label>
+                            <select id="budgetMonthSelect" class="w-full px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none transition text-xs font-medium">
+                                <option value="0">入帳當月</option>
+                                <option value="1">下個月（月底先匯入的下月生活費）</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 tracking-wider mb-1">明細備註 / 說明</label>
+                            <input type="text" id="noteInput" placeholder="例如：7-11買咖啡、中信卡刷服飾" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition text-xs">
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs rounded-xl shadow-md shadow-sky-600/20 transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-check"></i><span>儲存記錄</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                    <h3 class="text-xs font-bold text-slate-700 mb-4 flex items-center justify-between">
+                        <span><i class="fa-solid fa-chart-pie text-sky-600 mr-2"></i>支出類別結構分析</span>
+                        <span id="chartMonthLabel" class="text-[11px] text-slate-400 font-normal"></span>
+                    </h3>
+                    <div class="relative flex items-center justify-center h-52"><canvas id="expenseChart"></canvas></div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 h-full flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800 flex items-center"><i class="fa-solid fa-list-check text-sky-600 mr-2"></i>本月交易明細</h2>
+                            <p class="text-xs text-slate-400 mt-0.5" id="transactionCountText">共 0 筆記錄</p>
+                        </div>
+                        <div class="flex items-center space-x-1 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+                            <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-md">全部</button>
+                            <button data-filter="expense" class="filter-btn px-2.5 py-1 rounded-md">支出</button>
+                            <button data-filter="income" class="filter-btn px-2.5 py-1 rounded-md">收入</button>
+                            <button data-filter="move" class="filter-btn px-2.5 py-1 rounded-md">繳費/轉帳</button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 flex gap-2">
+                        <div class="relative flex-grow">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="searchInput" placeholder="搜尋類別、帳戶/卡片或備註..." class="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none transition">
+                        </div>
+                        <button id="copyFixedBtn" class="text-[11px] font-semibold text-purple-600 bg-purple-50 border border-purple-100 hover:bg-purple-100 rounded-xl px-2.5 whitespace-nowrap" title="把上個月的固定刷卡複製到本月">
+                            <i class="fa-solid fa-arrows-rotate mr-1"></i>帶入上月固定刷卡
+                        </button>
+                    </div>
+
+                    <div class="flex-grow overflow-y-auto max-h-[580px] pr-1 space-y-2.5" id="transactionList"></div>
+
+                    <div id="emptyState" class="hidden flex-col items-center justify-center py-12 text-center my-auto">
+                        <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center text-xl mb-3"><i class="fa-regular fa-folder-open"></i></div>
+                        <p class="text-slate-500 font-medium text-xs">這個月份還沒有收支記錄喔！</p>
+                        <p class="text-slate-400 text-[11px] mt-1">您可以隨時新增記錄，或預先填寫未來月份的收支。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal: Deposit -->
+    <div id="depositModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-emerald-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-lg"><i class="fa-solid fa-piggy-bank"></i></div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">帳戶資金存入 (入金)</h3>
+                    <p class="text-xs text-slate-400" id="depositAccountName"></p>
+                </div>
+            </div>
+            <form id="depositForm" class="space-y-3">
+                <input type="hidden" id="depositAccountId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">存入金額 (NT$)</label>
+                    <input type="number" id="depositAmount" min="1" step="any" placeholder="10000" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">存入日期</label>
+                    <input type="date" id="depositDate" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">算哪個月的預算？</label>
+                    <select id="depositBudgetMonth" class="w-full px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl focus:outline-none text-xs font-medium">
+                        <option value="0">入帳當月</option>
+                        <option value="1">下個月（月底先匯入的下月生活費）</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">備註說明</label>
+                    <input type="text" id="depositNote" placeholder="例如：下月生活費" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" data-close="depositModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm">確認存入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Pay card bill -->
+    <div id="payModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-purple-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center text-lg"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">繳信用卡費</h3>
+                    <p class="text-xs text-slate-400" id="payTitle"></p>
+                </div>
+            </div>
+            <form id="payForm" class="space-y-3">
+                <input type="hidden" id="payCardId">
+                <input type="hidden" id="payBillMonth">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">繳款金額 (NT$)</label>
+                    <input type="number" id="payAmount" min="1" step="any" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:outline-none font-bold text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">從哪個帳戶扣款</label>
+                    <select id="payAccount" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">繳款日期</label>
+                    <input type="date" id="payDate" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs">
+                </div>
+                <p class="text-[11px] text-slate-400">繳卡費只會扣帳戶餘額，不會再算一次支出（消費已在刷卡月份記過）。</p>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" data-close="payModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 shadow-sm">確認繳款</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Transfer -->
+    <div id="transferModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-indigo-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-lg"><i class="fa-solid fa-right-left"></i></div>
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">帳戶之間轉帳</h3>
+                    <p class="text-xs text-slate-400">例如：薪轉戶 → 卡費扣繳戶。不算收入也不算支出。</p>
+                </div>
+            </div>
+            <form id="transferForm" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">轉出</label>
+                        <select id="transferFrom" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">轉入</label>
+                        <select id="transferTo" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">金額 (NT$)</label>
+                    <input type="number" id="transferAmount" min="1" step="any" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none font-bold text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">日期</label>
+                    <input type="date" id="transferDate" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">備註</label>
+                    <input type="text" id="transferNote" placeholder="例如：轉生活費進中信" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" data-close="transferModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm">確認轉帳</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add account -->
+    <div id="addAccountModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-sky-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-sky-50 flex items-center justify-center text-lg"><i class="fa-solid fa-building-columns"></i></div>
+                <h3 class="text-base font-bold text-slate-800" id="accountModalTitle">新增銀行帳戶</h3>
+            </div>
+            <form id="addAccountForm" class="space-y-3">
+                <input type="hidden" id="accountEditId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">帳戶名稱</label>
+                    <input type="text" id="newAccountName" placeholder="例如：玉山銀行、國泰世華" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-xs font-medium">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">代表顏色</label>
+                    <div id="accountSwatches" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div id="accountInitialWrap">
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">目前存款金額 (NT$)</label>
+                    <input type="number" id="newAccountInitial" min="0" value="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-xs font-medium">
+                    <p class="text-[11px] text-slate-400 mt-1">初始存款不會算進任何月份的預算。</p>
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" data-close="addAccountModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add / edit card -->
+    <div id="cardModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-purple-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center text-lg"><i class="fa-solid fa-credit-card"></i></div>
+                <h3 class="text-base font-bold text-slate-800" id="cardModalTitle">新增信用卡</h3>
+            </div>
+            <form id="cardForm" class="space-y-3">
+                <input type="hidden" id="cardEditId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">卡片名稱</label>
+                    <input type="text" id="cardName" placeholder="例如：中信 LINE Pay 卡" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:outline-none text-xs font-medium">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">卡費扣繳帳戶</label>
+                    <select id="cardPayAccount" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">結帳日</label>
+                        <select id="cardClosingDay" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">繳款日（每月幾號）</label>
+                        <input type="number" id="cardDueDay" min="1" max="31" value="10" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none text-xs font-medium">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">卡片顏色</label>
+                    <div id="cardSwatches" class="flex flex-wrap gap-2"></div>
+                </div>
+                <p class="text-[11px] text-slate-400">結帳日選「月底」= 這個月刷的，下個月繳。若帳單上寫結帳日是 20 號，就選 20：例如 11/21～12/20 刷的會在 1 月繳。</p>
+                <div class="flex justify-end items-center space-x-2 pt-2">
+                    <button type="button" id="deleteCardBtn" class="mr-auto px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 hidden">刪除這張卡</button>
+                    <button type="button" data-close="cardModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Delete -->
+    <div id="deleteModal" class="modal hidden-modal fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center space-x-3 text-rose-500 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-lg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <h3 class="text-base font-bold text-slate-800">刪除帳務記錄</h3>
+            </div>
+            <p class="text-slate-600 text-xs mb-6">確定要刪除這筆記錄嗎？相關的帳戶餘額與信用卡帳單會自動重新計算。</p>
+            <div class="flex justify-end space-x-2">
+                <button data-close="deleteModal" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">取消</button>
+                <button id="confirmDeleteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm">確定刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            個人智慧記帳 Web App &copy; 2026 • 資料只存在這台裝置的瀏覽器 (localStorage)
+        </div>
+    </footer>
+
+    <script>
+        // ===== Storage =====
+        const KEY_RECORDS = 'smart_bookkeeping_records_v5';
+        const KEY_ACCOUNTS = 'smart_bookkeeping_accounts_v5';
+        const KEY_CARDS = 'smart_bookkeeping_cards_v5';
+        const OLD_KEY_RECORDS = 'smart_bookkeeping_records_v4';
+        const OLD_KEY_ACCOUNTS = 'smart_bookkeeping_accounts_v4';
+
+        let records = [];
+        let accounts = [];
+        let cards = [];
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let chartInstance = null;
+        let deleteTargetId = null;
+
+        const EXPENSE_CATEGORIES = ['飲食', '日常用品', '交通', '電話網路', '服飾', '娛樂', '保險', '美髮', '醫生', '教育', '儲值', '購物', '洗衣服', '手續費', '佛', '電費', '其他'];
+        const INCOME_CATEGORIES = ['正職薪水', '副業兼職', '投資理財', '獎金紅利', '帳戶存款/入金', '其他收入'];
+
+        const DEFAULT_ACCOUNTS = [
+            { id: 'acc_post', name: '郵局', bgGradient: 'from-emerald-700 to-teal-800', icon: 'fa-envelope-open-text' },
+            { id: 'acc_ctbc', name: '中國信託', bgGradient: 'from-emerald-600 to-green-700', icon: 'fa-building-columns' },
+            { id: 'acc_taishin', name: '台新銀行', bgGradient: 'from-rose-600 to-red-700', icon: 'fa-building-columns' },
+            { id: 'acc_linepay', name: 'LINE Pay Money', bgGradient: 'from-sky-600 to-blue-700', icon: 'fa-wallet' }
+        ];
+        const DEFAULT_CARDS = [
+            { id: 'card_taishin', name: '台新信用卡', payAccountId: 'acc_taishin', closingDay: 0, dueDay: 10, bgGradient: 'from-rose-600 to-red-700' }
+        ];
+        const GRADIENTS = ['from-indigo-700 to-purple-800', 'from-blue-600 to-cyan-700', 'from-amber-600 to-orange-700', 'from-teal-600 to-emerald-700', 'from-fuchsia-600 to-purple-700'];
+
+        // 每家金融機構一個「明顯不同色相」的主題色（深色底配白字、淺色底配深字）
+        // 繪本粉彩色：淺底 + 同色系深字，色相彼此拉開
+        const PASTEL = { panel: 'rgba(255,252,246,.55)', btn: 'rgba(255,252,246,.75)', line: 'rgba(92,81,70,.15)', neg: '#A3483F', warn: '#8A5A12' };
+        const THEMES = {
+            matcha:     { label: '薄荷綠', bg: '#A9C5AE', fg: '#2F4A36', ...PASTEL },
+            mist:       { label: '天空藍', bg: '#B4CEDD', fg: '#284459', ...PASTEL },
+            rose:       { label: '玫瑰粉', bg: '#E4BDB7', fg: '#6A3530', ...PASTEL },
+            butter:     { label: '奶油黃', bg: '#F4D9A0', fg: '#5E4318', ...PASTEL },
+            mauve:      { label: '薰衣草', bg: '#C4C9DF', fg: '#363B5E', ...PASTEL },
+            terracotta: { label: '蜜桃橘', bg: '#DCA994', fg: '#5E2F1E', ...PASTEL },
+            cocoa:      { label: '奶茶棕', bg: '#B7A38D', fg: '#3E3125', ...PASTEL },
+            celadon:    { label: '鼠尾草', bg: '#D8DFCB', fg: '#3F4A2E', ...PASTEL }
+        };
+        const THEME_ORDER = Object.keys(THEMES);
+        const DEFAULT_ACCOUNT_THEMES = { acc_post: 'matcha', acc_ctbc: 'mist', acc_taishin: 'rose', acc_linepay: 'butter' };
+        const accountTheme = acc => THEMES[acc && acc.theme] || THEMES.cocoa;
+        function cardTheme(card) {
+            if (card.theme && THEMES[card.theme]) return THEMES[card.theme];
+            return accountTheme(accById(card.payAccountId));
+        }
+        function nextFreeTheme() {
+            const used = new Set(accounts.map(a => a.theme));
+            return THEME_ORDER.find(t => !used.has(t)) || THEME_ORDER[accounts.length % THEME_ORDER.length];
+        }
+        function ensureThemes() {
+            accounts.forEach(a => { if (!THEMES[a.theme]) a.theme = DEFAULT_ACCOUNT_THEMES[a.id] && !accounts.some(x => x.theme === DEFAULT_ACCOUNT_THEMES[a.id]) ? DEFAULT_ACCOUNT_THEMES[a.id] : nextFreeTheme(); });
+        }
+        function renderSwatches(containerId, selected, withInherit) {
+            const box = $(containerId);
+            let html = withInherit ? `<label class="cursor-pointer"><input type="radio" name="${containerId}" value="" class="peer hidden" ${!selected ? 'checked' : ''}><span class="block px-2.5 py-1.5 rounded-lg border-2 border-slate-200 text-[11px] text-slate-600 peer-checked:border-slate-700">同扣繳帳戶</span></label>` : '';
+            html += THEME_ORDER.map(k => `<label class="cursor-pointer" title="${THEMES[k].label}"><input type="radio" name="${containerId}" value="${k}" class="peer hidden" ${selected === k ? 'checked' : ''}><span class="block w-8 h-8 rounded-full border-2 border-transparent peer-checked:border-slate-800 peer-checked:scale-110 transition shadow-sm" style="background:${THEMES[k].bg}"></span></label>`).join('');
+            box.innerHTML = html;
+        }
+        const pickedSwatch = containerId => (document.querySelector(`input[name="${containerId}"]:checked`) || {}).value || '';
+
+        // ===== Helpers =====
+        const $ = id => document.getElementById(id);
+        const money = n => `NT$ ${Math.round(Number(n) || 0).toLocaleString()}`;
+        const uid = p => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function localDate(d = new Date()) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        const ymOf = date => String(date).slice(0, 7);
+        function addMonths(ym, n) {
+            const [y, m] = ym.split('-').map(Number);
+            const d = new Date(y, m - 1 + n, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+        function daysIn(ym) { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); }
+        function dateInMonth(ym, day) { return `${ym}-${String(Math.min(day, daysIn(ym))).padStart(2, '0')}`; }
+        const ymLabel = ym => { const [y, m] = ym.split('-'); return `${y}/${Number(m)}月`; };
+
+        const accById = id => accounts.find(a => a.id === id);
+        const cardById = id => cards.find(c => c.id === id);
+        const accName = id => (accById(id) || {}).name || '已刪除帳戶';
+        const cardName = id => (cardById(id) || {}).name || '已刪除卡片';
+
+        // Which month's bill a card charge falls into (the month it is PAID)
+        function billMonthFor(card, date) {
+            const closing = card ? Number(card.closingDay) || 0 : 0;
+            const day = Number(String(date).slice(8, 10));
+            let cycle = ymOf(date);
+            if (closing && day > closing) cycle = addMonths(cycle, 1);
+            return addMonths(cycle, 1);
+        }
+        const isCardExpense = r => r.type === 'expense' && (r.subtype === 'credit' || r.subtype === 'fixed_credit');
+
+        function cardBill(cardId, billMonth) {
+            const card = cardById(cardId);
+            let charges = 0, paid = 0;
+            records.forEach(r => {
+                if (isCardExpense(r) && r.cardId === cardId && billMonthFor(card, r.date) === billMonth) charges += Number(r.amount);
+                if (r.type === 'card_payment' && r.cardId === cardId && r.billMonth === billMonth) paid += Number(r.amount);
+            });
+            return { charges, paid, due: Math.max(charges - paid, 0) };
+        }
+        // All bill months that have charges or payments for a card
+        function cardBillMonths(cardId) {
+            const card = cardById(cardId);
+            const set = new Set();
+            records.forEach(r => {
+                if (isCardExpense(r) && r.cardId === cardId) set.add(billMonthFor(card, r.date));
+                if (r.type === 'card_payment' && r.cardId === cardId) set.add(r.billMonth);
+            });
+            return [...set].sort();
+        }
+        const cardInUse = cardId => records.some(r => r.cardId === cardId);
+        function cardTotalUnpaid(cardId) {
+            return cardBillMonths(cardId).reduce((s, b) => s + cardBill(cardId, b).due, 0);
+        }
+        function accountBalance(accId) {
+            let inn = 0, out = 0;
+            records.forEach(r => {
+                const a = Number(r.amount);
+                if (r.type === 'income' && r.accountId === accId) inn += a;
+                else if (r.type === 'expense' && r.subtype === 'cash' && r.accountId === accId) out += a;
+                else if (r.type === 'card_payment' && r.accountId === accId) out += a;
+                else if (r.type === 'transfer') {
+                    if (r.toId === accId) inn += a;
+                    if (r.fromId === accId) out += a;
+                }
+            });
+            return { inn, out, balance: inn - out };
+        }
+
+        // ===== Load / save / migrate =====
+        function readJSON(key) { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+        function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { console.error('save failed', e); } }
+        function saveAll() { writeJSON(KEY_RECORDS, records); writeJSON(KEY_ACCOUNTS, accounts); writeJSON(KEY_CARDS, cards); }
+
+        function loadData() {
+            accounts = readJSON(KEY_ACCOUNTS);
+            cards = readJSON(KEY_CARDS);
+            records = readJSON(KEY_RECORDS);
+            if (accounts && cards && records) {
+                // 中信只有金融卡：移除早期版本預設建立、且沒被使用過的「中信信用卡」
+                cards = cards.filter(c => !(c.id === 'card_ctbc' && !cardInUse(c.id)));
+                ensureThemes(); saveAll(); return;
+            }
+
+            const oldAcc = readJSON(OLD_KEY_ACCOUNTS);
+            const oldRec = readJSON(OLD_KEY_RECORDS);
+            accounts = oldAcc && oldAcc.length ? oldAcc : DEFAULT_ACCOUNTS.map(a => ({ ...a }));
+            cards = DEFAULT_CARDS.filter(c => accById(c.payAccountId)).map(c => ({ ...c }));
+            records = [];
+
+            if (oldRec && oldRec.length) migrateV4(oldRec);
+            ensureThemes();
+            saveAll();
+        }
+
+        // v4 deducted card spending from the bank account immediately.
+        // Convert: card spending → linked card; bills already past are marked paid so balances don't jump.
+        function migrateV4(oldRec) {
+            const thisMonth = ymOf(localDate());
+            oldRec.forEach(r => {
+                const rec = { ...r };
+                delete rec.accountName;
+                if (rec.type === 'income') {
+                    rec.budgetMonth = ymOf(rec.date);
+                } else if (rec.subtype === 'credit' || rec.subtype === 'fixed_credit') {
+                    let card = cards.find(c => c.payAccountId === rec.accountId);
+                    if (!card) {
+                        card = { id: uid('card'), name: `${accName(rec.accountId)} 信用卡`, payAccountId: rec.accountId, closingDay: 0, dueDay: 10, bgGradient: GRADIENTS[cards.length % GRADIENTS.length] };
+                        cards.push(card);
+                    }
+                    rec.cardId = card.id;
+                    delete rec.accountId;
+                } else {
+                    rec.subtype = 'cash';
+                }
+                records.push(rec);
+            });
+            cards.forEach(card => {
+                cardBillMonths(card.id).forEach(b => {
+                    if (b >= thisMonth) return;
+                    const bill = cardBill(card.id, b);
+                    if (bill.due > 0) records.push({ id: uid('rec'), type: 'card_payment', cardId: card.id, accountId: card.payAccountId, billMonth: b, amount: bill.due, date: dateInMonth(b, card.dueDay || 10), note: '舊資料轉換：視為已繳' });
+                });
+            });
+        }
+
+        // ===== Init =====
+        window.addEventListener('load', () => {
+            const today = localDate();
+            $('monthPicker').value = ymOf(today);
+            loadData();
+            fillStaticSelects();
+            refreshDropdowns();
+            setEntryType('expense');
+            setFilter('all');
+            syncDatesToMonth();
+            setupEventListeners();
+            renderApp();
+        });
+
+        function selectedYM() { return $('monthPicker').value || ymOf(localDate()); }
+
+        function syncDatesToMonth() {
+            const ym = selectedYM();
+            const today = localDate();
+            const d = ymOf(today) === ym ? today : `${ym}-01`;
+            $('dateInput').value = d;
+            updateCardHint();
+        }
+
+        function fillStaticSelects() {
+            const sel = $('cardClosingDay');
+            sel.innerHTML = '<option value="0">月底（當月刷，下月繳）</option>';
+            for (let i = 1; i <= 28; i++) sel.insertAdjacentHTML('beforeend', `<option value="${i}">每月 ${i} 號</option>`);
+        }
+
+        function refreshDropdowns() {
+            const accOpts = accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+            ['payAccount', 'transferFrom', 'transferTo', 'cardPayAccount'].forEach(id => $(id).innerHTML = accOpts);
+            if (accounts.length > 1) $('transferTo').selectedIndex = 1;
+            updateAccountSelect();
+        }
+
+        function currentSubtype() {
+            return $('entryType').value === 'income' ? 'income' : document.querySelector('input[name="expenseSubtype"]:checked').value;
+        }
+
+        function updateAccountSelect() {
+            const sub = currentSubtype();
+            const sel = $('accountSelect');
+            const prev = sel.value;
+            if (sub === 'credit' || sub === 'fixed_credit') {
+                $('accountLabel').textContent = '使用哪張信用卡';
+                sel.innerHTML = cards.length
+                    ? cards.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')
+                    : '<option value="">（請先新增信用卡）</option>';
+            } else {
+                $('accountLabel').textContent = sub === 'income' ? '存入帳戶' : '扣款帳戶';
+                sel.innerHTML = accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+            }
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+            updateCardHint();
+        }
+
+        function updateCardHint() {
+            const hint = $('cardHint');
+            const sub = currentSubtype();
+            if (sub !== 'credit' && sub !== 'fixed_credit') { hint.classList.add('hidden'); return; }
+            const card = cardById($('accountSelect').value);
+            const date = $('dateInput').value;
+            if (!card || !date) { hint.classList.add('hidden'); return; }
+            const b = billMonthFor(card, date);
+            hint.innerHTML = `<i class="fa-solid fa-circle-info mr-1"></i>算在 ${ymLabel(ymOf(date))} 的消費，${dateInMonth(b, card.dueDay || 10)} 從「${esc(accName(card.payAccountId))}」扣繳`;
+            hint.classList.remove('hidden');
+        }
+
+        function setupEventListeners() {
+            $('monthPicker').addEventListener('change', () => { syncDatesToMonth(); renderApp(); });
+            $('prevMonthBtn').addEventListener('click', () => changeMonth(-1));
+            $('nextMonthBtn').addEventListener('click', () => changeMonth(1));
+
+            $('typeExpenseBtn').addEventListener('click', () => setEntryType('expense'));
+            $('typeIncomeBtn').addEventListener('click', () => setEntryType('income'));
+            document.querySelectorAll('input[name="expenseSubtype"]').forEach(r => r.addEventListener('change', updateAccountSelect));
+            $('accountSelect').addEventListener('change', updateCardHint);
+            $('dateInput').addEventListener('change', updateCardHint);
+
+            $('transactionForm').addEventListener('submit', e => { e.preventDefault(); handleAddTransaction(); });
+            $('searchInput').addEventListener('input', e => { searchQuery = e.target.value.trim().toLowerCase(); renderTransactionList(); });
+            document.querySelectorAll('.filter-btn').forEach(b => b.addEventListener('click', () => setFilter(b.dataset.filter)));
+            $('copyFixedBtn').addEventListener('click', copyFixedFromLastMonth);
+
+            document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+            document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); }));
+
+            $('addAccountBtn').addEventListener('click', () => openAccountModal());
+            $('addAccountForm').addEventListener('submit', handleAddAccount);
+            $('addCardBtn').addEventListener('click', () => openCardModal());
+            $('cardForm').addEventListener('submit', handleCardSubmit);
+            $('deleteCardBtn').addEventListener('click', deleteCard);
+            $('transferBtn').addEventListener('click', openTransferModal);
+            $('transferForm').addEventListener('submit', handleTransfer);
+            $('depositForm').addEventListener('submit', handleDeposit);
+            $('payForm').addEventListener('submit', handlePay);
+            $('confirmDeleteBtn').addEventListener('click', confirmDeleteRecord);
+        }
+
+        function openModal(id) { $(id).classList.remove('hidden-modal'); }
+        function closeModal(id) { $(id).classList.add('hidden-modal'); }
+
+        function changeMonth(dir) {
+            $('monthPicker').value = addMonths(selectedYM(), dir);
+            syncDatesToMonth();
+            renderApp();
+        }
+
+        function setEntryType(type) {
+            $('entryType').value = type;
+            const on = 'py-2 rounded-lg font-semibold text-xs transition-all shadow-sm bg-white ';
+            const off = 'py-2 rounded-lg font-semibold text-xs transition-all text-slate-600 hover:text-slate-800';
+            $('typeExpenseBtn').className = type === 'expense' ? on + 'text-rose-600' : off;
+            $('typeIncomeBtn').className = type === 'income' ? on + 'text-emerald-600' : off;
+            $('expenseTypeContainer').style.display = type === 'expense' ? 'block' : 'none';
+            $('budgetMonthContainer').classList.toggle('hidden', type !== 'income');
+            const cats = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+            $('categorySelect').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+            updateAccountSelect();
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            const colors = { all: 'text-slate-700', expense: 'text-rose-600', income: 'text-emerald-600', move: 'text-indigo-600' };
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.className = 'filter-btn px-2.5 py-1 rounded-md ' + (b.dataset.filter === filter ? `bg-white shadow-sm ${colors[filter]}` : 'text-slate-500 hover:text-slate-800');
+            });
+            renderTransactionList();
+        }
+
+        // ===== Render =====
+        function renderApp() {
+            renderAccounts();
+            renderCards();
+            renderMonthlySummary();
+            renderTransactionList();
+            renderExpenseChart();
+        }
+
+        function renderAccounts() {
+            const grid = $('accountsGrid');
+            grid.innerHTML = '';
+            const M = selectedYM();
+            accounts.forEach(acc => {
+                const { inn, out, balance } = accountBalance(acc.id);
+                const linked = cards.filter(c => c.payAccountId === acc.id);
+                const unpaid = linked.reduce((s, c) => s + cardTotalUnpaid(c.id), 0);
+                const dueThis = linked.reduce((s, c) => s + cardBill(c.id, M).due, 0);
+                const dueNext = linked.reduce((s, c) => s + cardBill(c.id, addMonths(M, 1)).due, 0);
+                const free = balance - unpaid;
+                const used = records.some(r => r.accountId === acc.id || r.fromId === acc.id || r.toId === acc.id) || linked.length;
+
+                const T = accountTheme(acc);
+                const card = document.createElement('div');
+                card.className = 'rounded-2xl p-4 shadow-md relative overflow-hidden flex flex-col justify-between';
+                card.style.cssText = `background:${T.bg};color:${T.fg}`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-bold">${esc(acc.name)}</span>
+                            <div class="flex items-center gap-1">
+                                ${used ? '' : `<button data-del-acc="${esc(acc.id)}" class="opacity-60 hover:opacity-100 text-[10px] px-1" title="刪除帳戶">刪除</button>`}
+                                <button data-edit-acc="${esc(acc.id)}" class="text-[10px] px-2 py-0.5 rounded-md font-medium" style="background:${T.btn}" title="改名稱/顏色">設定</button>
+                                <button data-deposit="${esc(acc.id)}" class="text-[10px] px-2 py-0.5 rounded-md font-medium" style="background:${T.btn}">+ 入金</button>
+                            </div>
+                        </div>
+                        <p class="text-[10px] opacity-75">目前帳戶餘額</p>
+                        <div class="text-xl font-extrabold tracking-tight my-0.5" style="${balance < 0 ? `color:${T.neg}` : ''}">${money(balance)}</div>
+                        ${linked.length ? `
+                        <div class="text-[10px] rounded-lg px-2 py-1.5 mt-1 space-y-0.5" style="background:${T.panel}">
+                            <div class="flex justify-between"><span>${ymLabel(M)}要繳卡費（未繳）</span><span>${money(dueThis)}</span></div>
+                            <div class="flex justify-between"><span>${ymLabel(addMonths(M, 1))}要繳卡費</span><span>${money(dueNext)}</span></div>
+                            <div class="flex justify-between font-bold pt-0.5" style="border-top:1px solid ${T.line}"><span>扣完所有未繳卡費後可用</span><span style="${free < 0 ? `color:${T.neg}` : ''}">${money(free)}</span></div>
+                            ${free < 0 ? `<div class="font-semibold" style="color:${T.warn}">⚠ 扣繳前至少要再存入 ${money(-free)}</div>` : ''}
+                        </div>` : ''}
+                    </div>
+                    <div class="pt-2 mt-2 flex justify-between text-[10px] opacity-80" style="border-top:1px solid ${T.line}">
+                        <span>總存入 ${money(inn)}</span><span>總扣款 ${money(out)}</span>
+                    </div>`;
+                grid.appendChild(card);
+            });
+            grid.querySelectorAll('[data-deposit]').forEach(b => b.addEventListener('click', () => openDepositModal(b.dataset.deposit)));
+            grid.querySelectorAll('[data-edit-acc]').forEach(b => b.addEventListener('click', () => openAccountModal(b.dataset.editAcc)));
+            grid.querySelectorAll('[data-del-acc]').forEach(b => b.addEventListener('click', () => {
+                if (!confirm('確定刪除這個帳戶？')) return;
+                accounts = accounts.filter(a => a.id !== b.dataset.delAcc);
+                saveAll(); refreshDropdowns(); renderApp();
+            }));
+        }
+
+        function cycleText(card, billMonth) {
+            const closing = Number(card.closingDay) || 0;
+            const cyc = addMonths(billMonth, -1);
+            if (!closing) return `${ymLabel(cyc)}整月刷的`;
+            const start = addMonths(cyc, -1);
+            return `${start.replace('-', '/')}/${closing + 1} ~ ${cyc.replace('-', '/')}/${closing} 刷的`;
+        }
+
+        function renderCards() {
+            const grid = $('cardsGrid');
+            grid.innerHTML = '';
+            const M = selectedYM();
+            if (!cards.length) {
+                grid.innerHTML = '<p class="text-xs text-slate-400 col-span-full">還沒有信用卡，按右上「新增信用卡」並設定扣繳帳戶。</p>';
+                return;
+            }
+            cards.forEach(card => {
+                const now = cardBill(card.id, M);
+                const next = cardBill(card.id, addMonths(M, 1));
+                const totalUnpaid = cardTotalUnpaid(card.id);
+                const olderUnpaid = cardBillMonths(card.id).filter(b => b < M).reduce((s, b) => s + cardBill(card.id, b).due, 0);
+                const T = cardTheme(card);
+                const pill = t => `<span class="text-[10px] px-1.5 py-0.5 rounded font-semibold" style="background:${T.btn}">${t}</span>`;
+                let status;
+                if (now.charges === 0) status = pill('無帳單');
+                else if (now.due === 0) status = pill('✓ 已繳清');
+                else status = pill('未繳');
+
+                const el = document.createElement('div');
+                el.className = 'rounded-2xl p-4 shadow-md';
+                el.style.cssText = `background:${T.bg};color:${T.fg}`;
+                el.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <div class="text-sm font-bold">💳 ${esc(card.name)}</div>
+                            <div class="text-[10px] opacity-75">由「${esc(accName(card.payAccountId))}」扣繳 • 每月 ${card.dueDay || 10} 號繳款</div>
+                        </div>
+                        <button data-edit-card="${esc(card.id)}" class="text-[10px] px-2 py-0.5 rounded-md font-medium" style="background:${T.btn}">設定</button>
+                    </div>
+                    <div class="rounded-xl p-2.5" style="background:${T.panel}">
+                        <div class="flex justify-between items-center text-[11px] opacity-90">
+                            <span>${ymLabel(M)}應繳（${cycleText(card, M)}）</span>${status}
+                        </div>
+                        <div class="flex justify-between items-end mt-1">
+                            <div>
+                                <div class="text-xl font-extrabold">${money(now.due)}</div>
+                                <div class="text-[10px] opacity-75">帳單 ${money(now.charges)}・已繳 ${money(now.paid)}</div>
+                            </div>
+                            ${now.due > 0 ? `<button data-pay="${esc(card.id)}" data-bill="${M}" class="text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-sm" style="background:#FFFCF6;color:#5C5146">繳卡費</button>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex justify-between text-[11px] mt-2 px-1">
+                        <span class="opacity-85">累積中 → ${ymLabel(addMonths(M, 1))}要繳</span>
+                        <span class="font-bold">${money(next.charges)}</span>
+                    </div>
+                    ${olderUnpaid > 0 ? `<div class="text-[11px] mt-1 px-1 font-semibold" style="color:${T.warn}">⚠ 之前月份還有 ${money(olderUnpaid)} 沒繳（切到該月份即可繳）</div>` : ''}
+                    <div class="text-[10px] opacity-70 mt-1 px-1">所有未繳合計 ${money(totalUnpaid)}</div>`;
+                grid.appendChild(el);
+            });
+            grid.querySelectorAll('[data-pay]').forEach(b => b.addEventListener('click', () => openPayModal(b.dataset.pay, b.dataset.bill)));
+            grid.querySelectorAll('[data-edit-card]').forEach(b => b.addEventListener('click', () => openCardModal(b.dataset.editCard)));
+        }
+
+        function renderMonthlySummary() {
+            const M = selectedYM();
+            $('chartMonthLabel').textContent = M;
+            let income = 0, expense = 0, cash = 0, card = 0, fixed = 0;
+            records.forEach(r => {
+                const a = Number(r.amount);
+                if (r.type === 'income' && (r.budgetMonth || ymOf(r.date)) === M) income += a;
+                if (r.type === 'expense' && ymOf(r.date) === M) {
+                    expense += a;
+                    if (r.subtype === 'cash') cash += a;
+                    else if (r.subtype === 'credit') card += a;
+                    else if (r.subtype === 'fixed_credit') fixed += a;
+                }
+            });
+            const remaining = income - expense;
+            $('totalIncome').textContent = money(income);
+            $('totalExpense').textContent = money(expense);
+            $('cashSubtotal').textContent = Math.round(cash).toLocaleString();
+            $('cardSubtotal').textContent = Math.round(card).toLocaleString();
+            $('fixedCardSubtotal').textContent = Math.round(fixed).toLocaleString();
+            $('remainingAmount').textContent = money(remaining);
+
+            const prevIn = records.filter(r => r.type === 'income' && r.budgetMonth === M && ymOf(r.date) !== M).reduce((s, r) => s + Number(r.amount), 0);
+            $('incomeHint').textContent = prevIn > 0 ? `其中 ${money(prevIn)} 是上月底先匯入的生活費` : '含上個月底先匯入、標記為本月的生活費';
+
+            let billThis = 0, billThisUnpaid = 0, billNext = 0;
+            cards.forEach(c => {
+                const b1 = cardBill(c.id, M), b2 = cardBill(c.id, addMonths(M, 1));
+                billThis += b1.charges; billThisUnpaid += b1.due; billNext += b2.charges;
+            });
+            $('billThisMonth').textContent = money(billThis);
+            $('billThisMonthUnpaid').textContent = money(billThisUnpaid);
+            $('billThisMonthUnpaid').className = 'font-semibold ' + (billThisUnpaid > 0 ? 'text-rose-600' : 'text-emerald-600');
+            $('billNextMonth').textContent = money(billNext);
+
+            let ratio = income > 0 ? Math.round(expense / income * 100) : (expense > 0 ? 100 : 0);
+            $('spentPercentage').textContent = `${ratio}%`;
+            $('budgetProgressBar').style.width = `${Math.min(ratio, 100)}%`;
+            const badge = $('budgetStatusBadge'), bar = $('budgetProgressBar'), tip = $('remainingTip');
+            const base = 'text-[10px] px-2 py-0.5 rounded-full font-semibold ';
+            if (remaining < 0) {
+                badge.className = base + 'bg-rose-500/20 text-rose-300 border border-rose-500/30'; badge.textContent = '預算透支';
+                bar.className = 'bg-rose-400 h-2 rounded-full transition-all duration-500'; tip.textContent = '透支警告';
+            } else if (ratio > 80) {
+                badge.className = base + 'bg-amber-500/20 text-amber-300 border border-amber-500/30'; badge.textContent = '接近上限';
+                bar.className = 'bg-amber-400 h-2 rounded-full transition-all duration-500'; tip.textContent = '注意開支';
+            } else {
+                badge.className = base + 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'; badge.textContent = '狀態良好';
+                bar.className = 'bg-emerald-400 h-2 rounded-full transition-all duration-500'; tip.textContent = '充裕';
+            }
+        }
+
+        function recordSearchText(r) {
+            const parts = [r.category, r.note];
+            if (r.accountId) parts.push(accName(r.accountId));
+            if (r.cardId) parts.push(cardName(r.cardId));
+            if (r.fromId) parts.push(accName(r.fromId), accName(r.toId));
+            return parts.join(' ').toLowerCase();
+        }
+
+        function renderTransactionList() {
+            const M = selectedYM();
+            const list = $('transactionList');
+            list.innerHTML = '';
+            const filtered = records.filter(r => {
+                if (ymOf(r.date) !== M) return false;
+                if (currentFilter === 'expense' && r.type !== 'expense') return false;
+                if (currentFilter === 'income' && r.type !== 'income') return false;
+                if (currentFilter === 'move' && r.type !== 'card_payment' && r.type !== 'transfer') return false;
+                if (searchQuery && !recordSearchText(r).includes(searchQuery)) return false;
+                return true;
+            }).sort((a, b) => b.date.localeCompare(a.date));
+
+            $('transactionCountText').textContent = `共 ${filtered.length} 筆記錄`;
+            $('emptyState').classList.toggle('hidden', filtered.length > 0);
+            $('emptyState').classList.toggle('flex', filtered.length === 0);
+
+            const badge = (text, cls) => `<span class="text-[10px] ${cls} px-1.5 py-0.5 rounded font-medium">${esc(text)}</span>`;
+            filtered.forEach(r => {
+                let icon, iconCls, title, badges = '', amountText, amountCls, sub = '';
+                const amt = money(r.amount);
+                if (r.type === 'income') {
+                    icon = 'fa-arrow-down'; iconCls = 'bg-emerald-100 text-emerald-600';
+                    title = r.category; badges = badge(accName(r.accountId), 'bg-slate-200/70 text-slate-600');
+                    if (r.budgetMonth && r.budgetMonth !== ymOf(r.date)) badges += badge(`算 ${ymLabel(r.budgetMonth)}預算`, 'bg-emerald-50 text-emerald-700');
+                    amountText = '+' + amt; amountCls = 'text-emerald-600';
+                } else if (r.type === 'expense') {
+                    icon = 'fa-arrow-up'; iconCls = 'bg-rose-100 text-rose-600'; title = r.category;
+                    if (r.subtype === 'cash') badges = badge('現金/金融卡','bg-amber-50 text-amber-600') + badge(accName(r.accountId), 'bg-slate-200/70 text-slate-600');
+                    else {
+                        badges = badge(r.subtype === 'fixed_credit' ? '固定刷卡' : '刷卡', r.subtype === 'fixed_credit' ? 'bg-purple-50 text-purple-600' : 'bg-sky-50 text-sky-600') + badge(cardName(r.cardId), 'bg-slate-200/70 text-slate-600');
+                        const card = cardById(r.cardId);
+                        if (card) sub = ` • ${ymLabel(billMonthFor(card, r.date))}繳`;
+                    }
+                    amountText = '-' + amt; amountCls = 'text-slate-800';
+                } else if (r.type === 'card_payment') {
+                    icon = 'fa-file-invoice-dollar'; iconCls = 'bg-purple-100 text-purple-600';
+                    title = `繳卡費・${cardName(r.cardId)}`; badges = badge(`${ymLabel(r.billMonth)}帳單`, 'bg-purple-50 text-purple-600') + badge(`從 ${accName(r.accountId)}`, 'bg-slate-200/70 text-slate-600');
+                    amountText = amt; amountCls = 'text-purple-600';
+                } else {
+                    icon = 'fa-right-left'; iconCls = 'bg-indigo-100 text-indigo-600';
+                    title = '轉帳'; badges = badge(`${accName(r.fromId)} → ${accName(r.toId)}`, 'bg-indigo-50 text-indigo-600');
+                    amountText = amt; amountCls = 'text-indigo-600';
+                }
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100/80 rounded-xl transition border border-slate-100';
+                item.innerHTML = `
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl ${iconCls} flex items-center justify-center text-sm flex-shrink-0"><i class="fa-solid ${icon}"></i></div>
+                        <div class="min-w-0">
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <span class="text-xs font-bold text-slate-800">${esc(title)}</span>${badges}
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5 truncate">${esc(r.date)}${esc(sub)}${r.note ? ' • ' + esc(r.note) : ''}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 flex-shrink-0 pl-2">
+                        <span class="text-xs font-extrabold ${amountCls}">${amountText}</span>
+                        <button data-del="${esc(r.id)}" class="text-slate-400 hover:text-rose-600 p-1 transition" title="刪除記錄"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    </div>`;
+                list.appendChild(item);
+            });
+            list.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { deleteTargetId = b.dataset.del; openModal('deleteModal'); }));
+        }
+
+        function renderExpenseChart() {
+            if (typeof Chart === 'undefined') return;
+            const M = selectedYM();
+            const totals = {};
+            EXPENSE_CATEGORIES.forEach(c => totals[c] = 0);
+            records.forEach(r => {
+                if (r.type === 'expense' && ymOf(r.date) === M) {
+                    const k = totals[r.category] !== undefined ? r.category : '其他';
+                    totals[k] += Number(r.amount);
+                }
+            });
+            const labels = Object.keys(totals).filter(k => totals[k] > 0);
+            const data = labels.map(k => totals[k]);
+            const colors = ['#7F9B73', '#D9AAA5', '#B9CEDD', '#F4DDA4', '#8B7765', '#A9C194', '#C98F89', '#84A5BD', '#E2B65E', '#C8ACB6', '#D8CBB8', '#5C7553', '#B87670', '#6F93AD', '#B5873C', '#9E7A86', '#5C5146'];
+            if (chartInstance) chartInstance.destroy();
+            const ctx = $('expenseChart').getContext('2d');
+            chartInstance = new Chart(ctx, data.length ? {
+                type: 'doughnut',
+                data: { labels, datasets: [{ data, backgroundColor: colors.slice(0, data.length), borderWidth: 2, borderColor: '#FFFCF6' }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } } }
+            } : {
+                type: 'doughnut',
+                data: { labels: ['尚無支出數據'], datasets: [{ data: [1], backgroundColor: ['#EFE8D8'] }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+            });
+        }
+
+        // ===== Actions =====
+        function handleAddTransaction() {
+            const type = $('entryType').value;
+            const subtype = currentSubtype();
+            const amount = parseFloat($('amountInput').value);
+            const date = $('dateInput').value;
+            const target = $('accountSelect').value;
+            if (!amount || amount <= 0 || !date) { alert('請填寫有效的金額與日期！'); return; }
+            if (!target) { alert('請先新增信用卡或帳戶！'); return; }
+
+            const rec = { id: uid('rec'), type, subtype, amount, date, category: $('categorySelect').value, note: $('noteInput').value.trim() };
+            if (subtype === 'credit' || subtype === 'fixed_credit') rec.cardId = target; else rec.accountId = target;
+            if (type === 'income') rec.budgetMonth = addMonths(ymOf(date), Number($('budgetMonthSelect').value));
+            records.push(rec);
+            saveAll();
+            renderApp();
+            $('amountInput').value = '';
+            $('noteInput').value = '';
+        }
+
+        function copyFixedFromLastMonth() {
+            const M = selectedYM(), P = addMonths(M, -1);
+            const prev = records.filter(r => r.type === 'expense' && r.subtype === 'fixed_credit' && ymOf(r.date) === P);
+            if (!prev.length) { alert(`${ymLabel(P)}沒有固定刷卡記錄可以帶入。`); return; }
+            let added = 0;
+            prev.forEach(r => {
+                const exists = records.some(x => x.type === 'expense' && x.subtype === 'fixed_credit' && ymOf(x.date) === M && x.cardId === r.cardId && x.category === r.category && Number(x.amount) === Number(r.amount) && (x.note || '') === (r.note || ''));
+                if (exists) return;
+                records.push({ ...r, id: uid('rec'), date: dateInMonth(M, Number(r.date.slice(8, 10))) });
+                added++;
+            });
+            saveAll(); renderApp();
+            alert(added ? `已帶入 ${added} 筆固定刷卡到 ${ymLabel(M)}。` : '本月已經有這些固定刷卡了。');
+        }
+
+        function openAccountModal(accId) {
+            const acc = accId ? accById(accId) : null;
+            $('accountModalTitle').textContent = acc ? '帳戶設定' : '新增銀行帳戶';
+            $('accountEditId').value = acc ? acc.id : '';
+            $('newAccountName').value = acc ? acc.name : '';
+            $('newAccountInitial').value = '0';
+            $('accountInitialWrap').classList.toggle('hidden', !!acc);
+            renderSwatches('accountSwatches', acc ? acc.theme : nextFreeTheme(), false);
+            openModal('addAccountModal');
+        }
+
+        function handleAddAccount(e) {
+            e.preventDefault();
+            const name = $('newAccountName').value.trim();
+            const initial = parseFloat($('newAccountInitial').value) || 0;
+            const theme = pickedSwatch('accountSwatches') || nextFreeTheme();
+            if (!name) return;
+            const editId = $('accountEditId').value;
+            if (editId) {
+                Object.assign(accById(editId), { name, theme });
+                saveAll(); closeModal('addAccountModal'); refreshDropdowns(); renderApp();
+                return;
+            }
+            const id = uid('acc');
+            accounts.push({ id, name, theme, icon: 'fa-building-columns' });
+            if (initial > 0) {
+                // Opening balance: no budget month so it never inflates a month's budget
+                records.push({ id: uid('rec'), type: 'income', subtype: 'income', accountId: id, amount: initial, date: localDate(), category: '帳戶存款/入金', note: '初始存款額', budgetMonth: 'none' });
+            }
+            saveAll(); closeModal('addAccountModal'); refreshDropdowns(); renderApp();
+        }
+
+        function openCardModal(cardId) {
+            const card = cardId ? cardById(cardId) : null;
+            $('cardModalTitle').textContent = card ? '信用卡設定' : '新增信用卡';
+            $('cardEditId').value = card ? card.id : '';
+            $('cardName').value = card ? card.name : '';
+            $('cardPayAccount').value = card ? card.payAccountId : (accounts[0] || {}).id || '';
+            $('cardClosingDay').value = String(card ? (card.closingDay || 0) : 0);
+            $('cardDueDay').value = card ? (card.dueDay || 10) : 10;
+            renderSwatches('cardSwatches', card ? (card.theme || '') : '', true);
+            $('deleteCardBtn').classList.toggle('hidden', !card);
+            openModal('cardModal');
+        }
+
+        function deleteCard() {
+            const id = $('cardEditId').value;
+            if (!id) return;
+            const n = records.filter(r => r.cardId === id).length;
+            const msg = n
+                ? `這張卡有 ${n} 筆刷卡/繳費記錄，刪除卡片會連同這些記錄一起刪除。確定嗎？`
+                : '確定刪除這張信用卡？';
+            if (!confirm(msg)) return;
+            records = records.filter(r => r.cardId !== id);
+            cards = cards.filter(c => c.id !== id);
+            saveAll(); closeModal('cardModal'); updateAccountSelect(); renderApp();
+        }
+
+        function handleCardSubmit(e) {
+            e.preventDefault();
+            const data = {
+                name: $('cardName').value.trim(),
+                payAccountId: $('cardPayAccount').value,
+                closingDay: Number($('cardClosingDay').value) || 0,
+                dueDay: Math.min(Math.max(Number($('cardDueDay').value) || 10, 1), 31),
+                theme: pickedSwatch('cardSwatches')
+            };
+            if (!data.name || !data.payAccountId) return;
+            const id = $('cardEditId').value;
+            if (id) Object.assign(cardById(id), data);
+            else cards.push({ id: uid('card'), bgGradient: GRADIENTS[cards.length % GRADIENTS.length], ...data });
+            saveAll(); closeModal('cardModal'); updateAccountSelect(); renderApp();
+        }
+
+        function openDepositModal(accId) {
+            $('depositAccountId').value = accId;
+            $('depositAccountName').textContent = accName(accId);
+            $('depositAmount').value = '';
+            $('depositNote').value = '';
+            const M = selectedYM(), today = localDate();
+            const d = ymOf(today) === M ? today : `${M}-01`;
+            $('depositDate').value = d;
+            // Near month end → probably next month's living money
+            $('depositBudgetMonth').value = Number(d.slice(8, 10)) >= 25 ? '1' : '0';
+            openModal('depositModal');
+        }
+
+        function handleDeposit(e) {
+            e.preventDefault();
+            const amount = parseFloat($('depositAmount').value);
+            const date = $('depositDate').value;
+            if (!amount || amount <= 0 || !date) return;
+            const budgetMonth = addMonths(ymOf(date), Number($('depositBudgetMonth').value));
+            records.push({ id: uid('rec'), type: 'income', subtype: 'income', accountId: $('depositAccountId').value, amount, date, category: '帳戶存款/入金', note: $('depositNote').value.trim() || (budgetMonth !== ymOf(date) ? `${ymLabel(budgetMonth)}生活費` : '帳戶入金'), budgetMonth });
+            saveAll(); closeModal('depositModal'); renderApp();
+        }
+
+        function openPayModal(cardId, billMonth) {
+            const card = cardById(cardId);
+            const bill = cardBill(cardId, billMonth);
+            $('payCardId').value = cardId;
+            $('payBillMonth').value = billMonth;
+            $('payTitle').textContent = `${card.name}・${ymLabel(billMonth)}帳單（未繳 ${money(bill.due)}）`;
+            $('payAmount').value = bill.due;
+            $('payAccount').value = card.payAccountId;
+            const today = localDate();
+            $('payDate').value = ymOf(today) === billMonth ? today : dateInMonth(billMonth, card.dueDay || 10);
+            openModal('payModal');
+        }
+
+        function handlePay(e) {
+            e.preventDefault();
+            const amount = parseFloat($('payAmount').value);
+            if (!amount || amount <= 0) return;
+            records.push({ id: uid('rec'), type: 'card_payment', cardId: $('payCardId').value, billMonth: $('payBillMonth').value, accountId: $('payAccount').value, amount, date: $('payDate').value, category: '繳卡費', note: '' });
+            saveAll(); closeModal('payModal'); renderApp();
+        }
+
+        function openTransferModal() {
+            if (accounts.length < 2) { alert('至少需要兩個帳戶才能轉帳。'); return; }
+            $('transferAmount').value = '';
+            $('transferNote').value = '';
+            const M = selectedYM(), today = localDate();
+            $('transferDate').value = ymOf(today) === M ? today : `${M}-01`;
+            openModal('transferModal');
+        }
+
+        function handleTransfer(e) {
+            e.preventDefault();
+            const fromId = $('transferFrom').value, toId = $('transferTo').value;
+            const amount = parseFloat($('transferAmount').value);
+            if (fromId === toId) { alert('轉出和轉入不能是同一個帳戶。'); return; }
+            if (!amount || amount <= 0) return;
+            records.push({ id: uid('rec'), type: 'transfer', fromId, toId, amount, date: $('transferDate').value, category: '轉帳', note: $('transferNote').value.trim() });
+            saveAll(); closeModal('transferModal'); renderApp();
+        }
+
+        function confirmDeleteRecord() {
+            if (!deleteTargetId) return;
+            records = records.filter(r => r.id !== deleteTargetId);
+            deleteTargetId = null;
+            saveAll(); closeModal('deleteModal'); renderApp();
+        }
+    </script>
+</body>
+</html>
